@@ -15,7 +15,7 @@ export { DEFAULT_DOCS_URL, type JamiMcpConfig } from './config.js';
 export { DocsIndex } from './docs.js';
 
 /** Kept in sync with package.json and server.json (asserted in tests). */
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 function instructions(config: JamiMcpConfig, env: 'test' | 'live' | null): string {
 	const mode =

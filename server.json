@@ -8,12 +8,12 @@
 		"url": "https://github.com/kenawak/jami-mcp",
 		"source": "github"
 	},
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"packages": [
 		{
 			"registryType": "npm",
 			"identifier": "jami-mcp",
-			"version": "0.3.0",
+			"version": "0.4.0",
 			"transport": {
 				"type": "stdio"
 			},
