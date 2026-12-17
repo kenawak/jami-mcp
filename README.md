@@ -162,6 +162,19 @@ never sends requests; it only returns the signed payload and a `curl` command. A
 server can't show confirmation prompts, so payouts and cancels use the `confirm: true` step
 (see Safety). All requests share one docs cache.
 
+It can't stream progress either, and MCP clients give up on a request after 60 seconds
+without any, so over HTTP `jami_wait_for_checkout` waits at most 50 seconds per call. If
+the buyer hasn't finished, it returns `open` and the agent calls it again.
+
+To host it, build the image in this repo. It serves HTTP on port 3333 with withdrawals
+off. Don't set `JAMI_TOKEN` on a shared host; let callers send their own.
+
+```bash
+docker build -t jami-mcp .
+docker run -p 3333:3333 jami-mcp
+# → http://localhost:3333/mcp   (health check: /healthz)
+```
+
 ## Embedding
 
 ```ts

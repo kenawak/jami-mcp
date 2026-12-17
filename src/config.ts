@@ -24,6 +24,12 @@ export interface JamiMcpConfig {
 	 * can't be used to send requests into its own network.
 	 */
 	allowWebhookDelivery?: boolean;
+	/**
+	 * Longest `jami_wait_for_checkout` blocks in one call. The HTTP server sets
+	 * 50: it can't stream progress, and MCP clients give up on a request after
+	 * 60 seconds without any.
+	 */
+	maxWaitSeconds?: number;
 }
 
 export interface CliOptions extends JamiMcpConfig {

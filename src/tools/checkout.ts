@@ -285,7 +285,9 @@ If the buyer hasn't finished when the timeout hits, this returns status 'open' (
 
 Args:
   - session_id: from jami_create_checkout.
-  - timeout_seconds: 5–300 (default 90).
+  - timeout_seconds: 5–300 (default 90).${
+				ctx.config.maxWaitSeconds ? ` This server waits at most ${ctx.config.maxWaitSeconds}s per call.` : ''
+			}
   - interval_seconds: 2–30 between polls (default 3).
 
 Returns the same shape as jami_get_checkout_status.`,
@@ -304,8 +306,9 @@ Returns the same shape as jami_get_checkout_status.`,
 			guard(async () => {
 				const client = ctx.client();
 				const progressToken = extra._meta?.progressToken;
+				const limit = Math.min(timeout_seconds, ctx.config.maxWaitSeconds ?? timeout_seconds);
 				const started = Date.now();
-				const deadline = started + timeout_seconds * 1000;
+				const deadline = started + limit * 1000;
 
 				for (let poll = 1; ; poll++) {
 					const s = toStatus(await client.getCheckoutStatus(session_id));
@@ -325,7 +328,7 @@ Returns the same shape as jami_get_checkout_status.`,
 							params: {
 								progressToken,
 								progress: Math.round((Date.now() - started) / 1000),
-								total: timeout_seconds,
+								total: limit,
 								message: `Waiting for the buyer (poll ${poll})`
 							}
 						});
