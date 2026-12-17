@@ -220,6 +220,33 @@ describe('checkout', () => {
 		expect(polls).toBe(2);
 		expect(r.structuredContent).toMatchObject({ status: 'completed', order_id: 'ord_9' });
 	}, 10_000);
+
+	it('stops at maxWaitSeconds and says to call again (HTTP sets 50)', async () => {
+		let polls = 0;
+		const { client, call, text } = await connect({ token: TEST_TOKEN, maxWaitSeconds: 5 }, () => {
+			polls++;
+			return {
+				body: {
+					sessionId: SESSION,
+					status: 'open',
+					expiresAt: '2026-10-16T10:00:00.000Z',
+					amount: 15000,
+					currency: 'ETB',
+					orderId: null,
+					orderStatus: null
+				}
+			};
+		});
+		const tool = (await client.listTools()).tools.find((t) => t.name === 'jami_wait_for_checkout')!;
+		expect(tool.description).toMatch(/waits at most 5s per call/);
+
+		const started = Date.now();
+		const r = await call('jami_wait_for_checkout', { session_id: SESSION, interval_seconds: 2, timeout_seconds: 300 });
+		expect(Date.now() - started).toBeLessThan(6_000);
+		expect(polls).toBe(3);
+		expect(r.structuredContent).toMatchObject({ status: 'open' });
+		expect(text(r)).toMatch(/call `jami_wait_for_checkout` again/);
+	}, 10_000);
 });
 
 describe('products and payment links', () => {

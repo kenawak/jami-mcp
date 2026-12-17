@@ -10,6 +10,9 @@ const log = (msg: string) => process.stderr.write(`[jami-mcp] ${msg}\n`);
 
 const MAX_BODY_BYTES = 1_000_000;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+// Each response is one JSON body, so progress can't reach the client, and MCP
+// clients give up on a request after 60 seconds without it.
+const HTTP_MAX_WAIT_SECONDS = 50;
 
 function describeMode(config: JamiMcpConfig): string {
 	const env = config.token?.startsWith('jamidev_live_')
@@ -89,7 +92,8 @@ async function runHttp(options: CliOptions): Promise<void> {
 				{
 					...options,
 					...(token ? { token } : {}),
-					allowWebhookDelivery: false
+					allowWebhookDelivery: false,
+					maxWaitSeconds: HTTP_MAX_WAIT_SECONDS
 				},
 				{ docs }
 			);
