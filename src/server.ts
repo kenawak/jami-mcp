@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { JamiMcpConfig } from './config.js';
 import { createContext } from './context.js';
+import type { DocsIndex } from './docs.js';
 import { registerPrompts } from './prompts.js';
 import { registerCheckoutTools } from './tools/checkout.js';
 import { registerDocsTools } from './tools/docs.js';
@@ -11,6 +12,7 @@ import { registerWebhookTools } from './tools/webhooks.js';
 import { registerWithdrawalTools } from './tools/withdrawals.js';
 
 export { DEFAULT_DOCS_URL, type JamiMcpConfig } from './config.js';
+export { DocsIndex } from './docs.js';
 
 /** Kept in sync with package.json and server.json (asserted in tests). */
 export const VERSION = '0.3.0';
@@ -40,9 +42,16 @@ function instructions(config: JamiMcpConfig, env: 'test' | 'live' | null): strin
 /**
  * Build a JamiDev MCP server. Transport-agnostic: connect it to stdio,
  * Streamable HTTP, or an in-memory transport for tests.
+ *
+ * Pass `docs` to share one docs cache between servers. A stateless HTTP host
+ * builds a server per request, so without it every docs call downloads
+ * llms-full.txt again.
  */
-export function createJamiServer(config: JamiMcpConfig, options: { fetch?: typeof fetch } = {}): McpServer {
-	const ctx = createContext(config, options.fetch);
+export function createJamiServer(
+	config: JamiMcpConfig,
+	options: { fetch?: typeof fetch; docs?: DocsIndex } = {}
+): McpServer {
+	const ctx = createContext(config, options.fetch, options.docs);
 	const server = new McpServer(
 		{ name: 'jami-mcp-server', title: 'Jami', version: VERSION, websiteUrl: `${config.docsUrl}/docs/mcp` },
 		{ instructions: instructions(config, ctx.environment) }

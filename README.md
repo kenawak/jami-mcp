@@ -160,7 +160,7 @@ header, which makes one deployment safe to share across teams. On loopback it re
 foreign `Host` headers (DNS-rebinding protection). In HTTP mode, `jami_create_test_webhook`
 never sends requests; it only returns the signed payload and a `curl` command. A stateless
 server can't show confirmation prompts, so payouts and cancels use the `confirm: true` step
-(see Safety).
+(see Safety). All requests share one docs cache.
 
 ## Embedding
 
@@ -170,6 +170,16 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 const server = createJamiServer({ token: process.env.JAMI_TOKEN, docsUrl: 'https://dev.jami.bio', readOnly: true, withdrawals: false });
 await server.connect(new StdioServerTransport());
+```
+
+Building a server per request (a stateless host)? Pass every one the same `DocsIndex`, or
+each request downloads the docs again:
+
+```ts
+import { createJamiServer, DocsIndex } from 'jami-mcp';
+
+const docs = new DocsIndex('https://dev.jami.bio', fetch); // once
+const server = createJamiServer({ token, docsUrl: 'https://dev.jami.bio', readOnly: false, withdrawals: false }, { docs }); // per request
 ```
 
 ## Development

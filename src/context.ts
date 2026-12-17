@@ -16,7 +16,11 @@ export interface ToolContext {
 	fetch: typeof fetch;
 }
 
-export function createContext(config: JamiMcpConfig, fetchImpl: typeof fetch = globalThis.fetch): ToolContext {
+export function createContext(
+	config: JamiMcpConfig,
+	fetchImpl: typeof fetch = globalThis.fetch,
+	docs: DocsIndex = new DocsIndex(config.docsUrl, fetchImpl)
+): ToolContext {
 	const match = config.token ? TOKEN_RE.exec(config.token) : null;
 	const environment = match ? (match[1] as 'test' | 'live') : null;
 	let client: Jami | undefined;
@@ -25,7 +29,7 @@ export function createContext(config: JamiMcpConfig, fetchImpl: typeof fetch = g
 		config,
 		environment,
 		fetch: fetchImpl,
-		docs: new DocsIndex(config.docsUrl, fetchImpl),
+		docs,
 		client() {
 			if (!config.token) throw new MissingTokenError('missing');
 			if (!match) throw new MissingTokenError('malformed');

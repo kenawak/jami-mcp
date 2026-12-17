@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { describe, expect, it } from 'vitest';
 import { parseCli } from '../src/config.js';
-import { VERSION } from '../src/server.js';
-import { connect, LIVE_TOKEN, TEST_TOKEN } from './helpers.js';
+import { DocsIndex, VERSION } from '../src/server.js';
+import { connect, LIVE_TOKEN, mockFetch, TEST_TOKEN } from './helpers.js';
 
 const API = 'https://jami.bio/api/jamidev';
 const SESSION = '6710c2e8b1a2f0012ab34cd9';
@@ -748,6 +748,16 @@ POST /checkout creates a session.`;
 			expect(r.structuredContent, path).toMatchObject({ title: 'Checkout' });
 		}
 		expect(calls.filter((c) => c.url.endsWith('llms-full.txt'))).toHaveLength(1); // cached
+	});
+
+	it('shares one cache across servers (HTTP builds a server per request)', async () => {
+		const shared = mockFetch(route);
+		const docs = new DocsIndex('https://docs.test', shared.fetch);
+		for (const query of ['verify webhook signature', 'checkout session']) {
+			const { call } = await connect({}, route, {}, { docs });
+			expect((await call('jami_search_docs', { query })).isError, query).toBeFalsy();
+		}
+		expect(shared.calls).toHaveLength(1);
 	});
 
 	it('lists real pages when a path is wrong', async () => {
