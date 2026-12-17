@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { HELP, parseCli, type CliOptions, type JamiMcpConfig } from './config.js';
-import { createJamiServer, VERSION } from './server.js';
+import { createJamiServer, DocsIndex, VERSION } from './server.js';
 
 // stdout is the MCP channel in stdio mode — every log line goes to stderr.
 const log = (msg: string) => process.stderr.write(`[jami-mcp] ${msg}\n`);
@@ -67,6 +67,9 @@ async function runHttp(options: CliOptions): Promise<void> {
 	const allowedHosts = loopback
 		? [`127.0.0.1:${options.port}`, `localhost:${options.port}`, `[::1]:${options.port}`]
 		: undefined;
+	// The docs are public and the same for every caller, so all requests share
+	// one cache instead of each downloading llms-full.txt again.
+	const docs = new DocsIndex(options.docsUrl, fetch);
 
 	const http = createServer(async (req, res) => {
 		const path = (req.url ?? '/').split('?')[0];
@@ -82,11 +85,14 @@ async function runHttp(options: CliOptions): Promise<void> {
 			const body = await readJson(req);
 			const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
 			const token = options.token ?? bearer;
-			const server = createJamiServer({
-				...options,
-				...(token ? { token } : {}),
-				allowWebhookDelivery: false
-			});
+			const server = createJamiServer(
+				{
+					...options,
+					...(token ? { token } : {}),
+					allowWebhookDelivery: false
+				},
+				{ docs }
+			);
 			const transport = new StreamableHTTPServerTransport({
 				sessionIdGenerator: undefined,
 				enableJsonResponse: true,

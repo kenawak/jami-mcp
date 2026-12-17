@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { createJamiServer, type JamiMcpConfig } from '../src/server.js';
+import { createJamiServer, type DocsIndex, type JamiMcpConfig } from '../src/server.js';
 
 export const TEST_TOKEN = `jamidev_test_${'a'.repeat(32)}`;
 export const LIVE_TOKEN = `jamidev_live_${'b'.repeat(32)}`;
@@ -43,12 +43,13 @@ export function mockFetch(route: Route) {
 export async function connect(
 	config: Partial<JamiMcpConfig> = {},
 	route: Route = () => undefined,
-	clientCapabilities: ConstructorParameters<typeof Client>[1] = {}
+	clientCapabilities: ConstructorParameters<typeof Client>[1] = {},
+	serverOptions: { docs?: DocsIndex } = {}
 ) {
 	const { fetch, calls } = mockFetch(route);
 	const server = createJamiServer(
 		{ docsUrl: 'https://docs.test', readOnly: false, withdrawals: false, ...config },
-		{ fetch }
+		{ fetch, ...serverOptions }
 	);
 	const client = new Client({ name: 'test', version: '0.0.0' }, clientCapabilities);
 	const [a, b] = InMemoryTransport.createLinkedPair();

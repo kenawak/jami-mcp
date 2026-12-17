@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { describe, expect, it } from 'vitest';
 import { parseCli } from '../src/config.js';
-import { VERSION } from '../src/server.js';
-import { connect, LIVE_TOKEN, TEST_TOKEN } from './helpers.js';
+import { DocsIndex, VERSION } from '../src/server.js';
+import { connect, LIVE_TOKEN, mockFetch, TEST_TOKEN } from './helpers.js';
 
 const API = 'https://jami.bio/api/jamidev';
 const SESSION = '6710c2e8b1a2f0012ab34cd9';
@@ -446,7 +446,7 @@ describe('subscriptions', () => {
 		const { call, calls, text } = await connect({ token: TEST_TOKEN }, () => ({
 			body: { subscription: { ...rawSub, cancelAtPeriodEnd: true, nextChargeAt: null } }
 		}));
-		const r = await call('jami_cancel_subscription', { subscription_id: SUB });
+		const r = await call('jami_cancel_subscription', { subscription_id: SUB, confirm: true });
 		expect(calls[0]).toMatchObject({ method: 'POST', url: `${API}/subscriptions/${SUB}/cancel`, body: { atPeriodEnd: true } });
 		expect(r.structuredContent).toMatchObject({ cancel_at_period_end: true, next_charge_at: null });
 		expect(text(r)).toMatch(/set to end/);
@@ -456,9 +456,18 @@ describe('subscriptions', () => {
 		const { call, calls } = await connect({ token: TEST_TOKEN }, () => ({
 			body: { subscription: { ...rawSub, status: 'canceled', cancellationReason: 'merchant', endedAt: '2026-10-23T10:00:00.000Z' } }
 		}));
-		const r = await call('jami_cancel_subscription', { subscription_id: SUB, at_period_end: false });
+		const r = await call('jami_cancel_subscription', { subscription_id: SUB, at_period_end: false, confirm: true });
 		expect(calls[0]!.body).toEqual({ atPeriodEnd: false });
 		expect(r.structuredContent).toMatchObject({ status: 'canceled', cancellation_reason: 'merchant' });
+	});
+
+	it('waits for confirm: true when the client cannot show a prompt (always over HTTP)', async () => {
+		const { call, calls, text } = await connect({ token: TEST_TOKEN }, () => ({ body: { subscription: rawSub } }));
+		const r = await call('jami_cancel_subscription', { subscription_id: SUB });
+		expect(r.isError).toBe(true);
+		expect(text(r)).toMatch(/Cancel subscription sub_9f2kQ at the end of the current period\?/);
+		expect(text(r)).toMatch(/call jami_cancel_subscription again with the same arguments plus confirm: true/);
+		expect(calls).toHaveLength(0);
 	});
 
 	it('asks the user to confirm a cancel when the client supports elicitation', async () => {
@@ -484,6 +493,21 @@ describe('subscriptions', () => {
 		const r = await call('jami_cancel_subscription', { subscription_id: SUB });
 		expect(r.isError).toBeFalsy();
 		expect(calls).toHaveLength(1);
+	});
+
+	it("doesn't let confirm: true skip the client's prompt", async () => {
+		const { client, call, calls } = await connect({ token: LIVE_TOKEN }, () => ({ body: { subscription: rawSub } }), {
+			capabilities: { elicitation: {} }
+		});
+		let asked = false;
+		client.setRequestHandler(ElicitRequestSchema, async () => {
+			asked = true;
+			return { action: 'decline' };
+		});
+		const r = await call('jami_cancel_subscription', { subscription_id: SUB, confirm: true });
+		expect(asked).toBe(true);
+		expect(r.isError).toBe(true);
+		expect(calls).toHaveLength(0);
 	});
 
 	it('resumes a scheduled cancel', async () => {
@@ -597,7 +621,7 @@ describe('withdrawals', () => {
 
 	it('sends the idempotency key as a header', async () => {
 		const { call, calls } = await connect({ token: LIVE_TOKEN, withdrawals: true }, () => ({ status: 201, body: withdrawal }));
-		const r = await call('jami_create_withdrawal', args);
+		const r = await call('jami_create_withdrawal', { ...args, confirm: true });
 		expect(r.structuredContent).toMatchObject({ net_minor: 9300, status: 'completed' });
 		expect(calls[0]!.headers['idempotency-key']).toBe('payout-0001');
 		expect(calls[0]!.body).toEqual({ amount: 10000, gateway: 'telebirr', account: '251911223344' });
@@ -623,7 +647,15 @@ describe('withdrawals', () => {
 			status: 429,
 			body: { error: 'Daily payout limit reached for this organization' }
 		}));
-		expect(text(await call('jami_create_withdrawal', args))).toMatch(/rolling-24h payout cap/);
+		expect(text(await call('jami_create_withdrawal', { ...args, confirm: true }))).toMatch(/rolling-24h payout cap/);
+	});
+
+	it('waits for confirm: true when the client cannot show a prompt (always over HTTP)', async () => {
+		const { call, calls, text } = await connect({ token: LIVE_TOKEN, withdrawals: true }, () => ({ body: withdrawal }));
+		const r = await call('jami_create_withdrawal', args);
+		expect(r.isError).toBe(true);
+		expect(text(r)).toMatch(/Withdraw 100\.00 ETB to telebirr 251911223344\? About 93\.00 ETB arrives after the 7% fee/);
+		expect(calls).toHaveLength(0);
 	});
 });
 
@@ -716,6 +748,16 @@ POST /checkout creates a session.`;
 			expect(r.structuredContent, path).toMatchObject({ title: 'Checkout' });
 		}
 		expect(calls.filter((c) => c.url.endsWith('llms-full.txt'))).toHaveLength(1); // cached
+	});
+
+	it('shares one cache across servers (HTTP builds a server per request)', async () => {
+		const shared = mockFetch(route);
+		const docs = new DocsIndex('https://docs.test', shared.fetch);
+		for (const query of ['verify webhook signature', 'checkout session']) {
+			const { call } = await connect({}, route, {}, { docs });
+			expect((await call('jami_search_docs', { query })).isError, query).toBeFalsy();
+		}
+		expect(shared.calls).toHaveLength(1);
 	});
 
 	it('lists real pages when a path is wrong', async () => {

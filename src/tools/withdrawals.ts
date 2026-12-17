@@ -8,6 +8,7 @@ import {
 	type JamiWithdrawal
 } from 'jami-sdk';
 import { z } from 'zod';
+import { Confirm, confirmWithUser } from '../confirm.js';
 import { modeLabel, type ToolContext } from '../context.js';
 import { guard } from '../errors.js';
 import { fail, formatDate, formatEtb, formatPercent, ok, pageInfo, PageInfoShape, ResponseFormat, table } from '../format.js';
@@ -202,6 +203,7 @@ Args:
   - gateway: 'telebirr' | 'mpesa' | 'cbe'.
   - account: destination phone, e.g. "251911223344".
   - idempotency_key: stable key for this payout intent (8–255 chars). Retrying with the same key returns the original withdrawal and never pays twice.
+  - confirm: true only after the user approved this exact payout. A client that can't show a confirmation prompt (always the case over HTTP) gets the question back first, and nothing is sent.
 
 Returns the withdrawal: { withdrawal_id, status, amount_minor, fee_minor, tax_minor, net_minor, gateway, account, … }.`,
 				inputSchema: z
@@ -214,13 +216,14 @@ Returns the withdrawal: { withdrawal_id, status, amount_minor, fee_minor, tax_mi
 							.min(8)
 							.max(255)
 							.describe('Stable per-payout key, e.g. "payout-2026-10-16-001"'),
+						confirm: Confirm,
 						response_format: ResponseFormat
 					})
 					.strict(),
 				outputSchema: WithdrawalShape,
 				annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true }
 			},
-			({ amount_minor, gateway, account, idempotency_key, response_format }) =>
+			({ amount_minor, gateway, account, idempotency_key, confirm, response_format }) =>
 				guard(async () => {
 					if (ctx.environment === 'test') {
 						return fail(
@@ -228,23 +231,14 @@ Returns the withdrawal: { withdrawal_id, status, amount_minor, fee_minor, tax_mi
 						);
 					}
 					const quote = computeWithdrawalQuote(amount_minor);
-
-					// Ask the human directly when the client supports elicitation.
-					if (server.server.getClientCapabilities()?.elicitation) {
-						const answer = await server.server.elicitInput({
-							message: `Withdraw ${formatEtb(amount_minor)} to ${gateway} ${account}? About ${formatEtb(quote.netAmount)} arrives after the ${formatPercent(quote.feeRate)} fee. This sends real money.`,
-							requestedSchema: {
-								type: 'object',
-								properties: {
-									confirm: { type: 'boolean', title: 'Send this payout', default: false }
-								},
-								required: ['confirm']
-							}
-						});
-						if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-							return fail('Withdrawal not sent — the user declined the confirmation. Nothing was debited.');
-						}
-					}
+					const unconfirmed = await confirmWithUser(server, {
+						tool: 'jami_create_withdrawal',
+						confirmed: confirm,
+						question: `Withdraw ${formatEtb(amount_minor)} to ${gateway} ${account}? About ${formatEtb(quote.netAmount)} arrives after the ${formatPercent(quote.feeRate)} fee. This sends real money.`,
+						label: 'Send this payout',
+						declined: 'Withdrawal not sent: the user declined the confirmation. Nothing was debited.'
+					});
+					if (unconfirmed) return unconfirmed;
 
 					const w = toWithdrawal(
 						await ctx.client().createWithdrawal({ amount: amount_minor, gateway, account, idempotencyKey: idempotency_key })

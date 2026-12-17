@@ -32,5 +32,27 @@
 				}
 			]
 		}
+	],
+	"remotes": [
+		{
+			"type": "streamable-http",
+			"url": "https://mcp.jami.bio/mcp",
+			"headers": [
+				{
+					"name": "Authorization",
+					"description": "Your JamiDev API token as a Bearer token. Optional: docs and offline tools work without it.",
+					"value": "Bearer {jami_token}",
+					"isRequired": false,
+					"isSecret": true,
+					"variables": {
+						"jami_token": {
+							"description": "JamiDev API token (jamidev_test_… for sandbox, jamidev_live_… for production).",
+							"isRequired": false,
+							"isSecret": true
+						}
+					}
+				}
+			]
+		}
 	]
 }
