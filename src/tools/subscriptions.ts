@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { JamiSubscription, JamiSubscriptionCharge } from 'jami-sdk';
 import { z } from 'zod';
+import { Confirm, confirmWithUser } from '../confirm.js';
 import { modeLabel, type ToolContext } from '../context.js';
 import { guard } from '../errors.js';
 import { fail, formatCadence, formatDate, formatEtb, ok, pageInfo, PageInfoShape, ResponseFormat, table } from '../format.js';
@@ -335,38 +336,32 @@ Returns: { subscription: { subscription_id, status, amount_minor, cadence, curre
 Args:
   - subscription_id: the sub_… id.
   - at_period_end: default true — no more charges, and it ends at current_period_end (the payer keeps what they paid for). You can undo this kind of cancel before then with jami_resume_subscription. false ends it immediately (a past_due subscription always ends immediately).
+  - confirm: true only after the user approved this cancel. A client that can't show a confirmation prompt (always the case over HTTP) gets the question back first, and nothing changes.
 
 Returns the updated subscription: { subscription_id, status, cancel_at_period_end, ended_at, cancellation_reason, … }. Idempotent: cancelling twice is harmless.`,
 				inputSchema: z
 					.object({
 						subscription_id: SubscriptionId,
 						at_period_end: z.boolean().default(true),
+						confirm: Confirm,
 						response_format: ResponseFormat
 					})
 					.strict(),
 				outputSchema: SubscriptionShape,
 				annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true }
 			},
-			({ subscription_id, at_period_end, response_format }) =>
+			({ subscription_id, at_period_end, confirm, response_format }) =>
 				guard(async () => {
-					// Ask the human directly when the client supports elicitation.
-					if (server.server.getClientCapabilities()?.elicitation) {
-						const answer = await server.server.elicitInput({
-							message: at_period_end
-								? `Cancel subscription ${subscription_id} at the end of the current period? The payer won't be charged again.`
-								: `Cancel subscription ${subscription_id} immediately? It ends now, with no refund for the current period.`,
-							requestedSchema: {
-								type: 'object',
-								properties: {
-									confirm: { type: 'boolean', title: 'Cancel this subscription', default: false }
-								},
-								required: ['confirm']
-							}
-						});
-						if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-							return fail('Subscription not canceled — the user declined the confirmation. Nothing changed.');
-						}
-					}
+					const unconfirmed = await confirmWithUser(server, {
+						tool: 'jami_cancel_subscription',
+						confirmed: confirm,
+						question: at_period_end
+							? `Cancel subscription ${subscription_id} at the end of the current period? The payer won't be charged again.`
+							: `Cancel subscription ${subscription_id} immediately? It ends now, with no refund for the current period.`,
+						label: 'Cancel this subscription',
+						declined: 'Subscription not canceled: the user declined the confirmation. Nothing changed.'
+					});
+					if (unconfirmed) return unconfirmed;
 
 					const s = toSubscription(
 						await ctx.client().subscriptions.cancel(subscription_id, { atPeriodEnd: at_period_end })

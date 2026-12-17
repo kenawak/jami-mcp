@@ -89,12 +89,12 @@ env = { JAMI_TOKEN = "jamidev_test_xxx" }
 | `jami_list_orders` | Orders, newest first, paginated and filterable by status. | ✓ |
 | `jami_create_subscription_link` | A single-use subscribe link (24 h) for a recurring product. The payer approves on Jami with their wallet PIN; nothing is charged before that. | ✓ |
 | `jami_list_subscriptions` · `jami_get_subscription` | Subscriptions filtered by status, plan or your user id; one subscription with its charges and failure reasons. | ✓ |
-| `jami_cancel_subscription` | Stop charging, at the period end by default or right away. Asks you to confirm when the client supports it. | ✓ |
+| `jami_cancel_subscription` | Stop charging, at the period end by default or right away. Waits for your OK (see Safety). | ✓ |
 | `jami_resume_subscription` | Undo a cancel you scheduled, before the period ends. A cancel the customer made can't be undone. | ✓ |
 | `jami_simulate_subscription_renewal` | Sandbox only: run the next renewal now (success or failure) to test your `subscription.*` webhooks. | ✓ |
 | `jami_get_balance` | Withdrawable earnings and whether the org can withdraw. | ✓ |
 | `jami_quote_withdrawal` | Fee, tax and net for an amount, plus auto-pay and cap checks. Offline. | — |
-| `jami_create_withdrawal` | Pay out to Telebirr, M-Pesa or CBE Birr. **Opt-in** (see Safety). | ✓ |
+| `jami_create_withdrawal` | Pay out to Telebirr, M-Pesa or CBE Birr. **Opt-in**, and waits for your OK (see Safety). | ✓ |
 | `jami_get_withdrawal` · `jami_list_withdrawals` | Track payouts. | ✓ |
 | `jami_verify_webhook` | Check a captured delivery's signature, and why it fails. | — |
 | `jami_create_test_webhook` | Build a correctly signed test event, and optionally POST it to your local handler. | — |
@@ -113,13 +113,16 @@ codes and webhook rules in one page.
 The defaults are set so an agent can't move money by accident.
 
 - **Withdrawals are off** until you start the server with `--enable-withdrawals` (or
-  `JAMI_ENABLE_WITHDRAWALS=true`). When they're on, clients that support elicitation ask
-  you to confirm each payout, and every payout needs an `idempotency_key`, so a retry
-  can never pay twice. Sandbox tokens are refused before any request is made.
+  `JAMI_ENABLE_WITHDRAWALS=true`). When they're on, each payout waits for your OK and
+  needs an `idempotency_key`, so a retry can never pay twice. Sandbox tokens are refused
+  before any request is made.
+- **Payouts and cancels wait for your OK.** Clients that support elicitation ask you
+  directly. Other clients, and every client over HTTP, get the question back first: the
+  agent has to ask you, then call again with `confirm: true`. Nothing is sent or canceled
+  before that, and `confirm: true` never skips a prompt the client can show.
 - **Subscriptions need the payer's PIN.** `jami_create_subscription_link` only proposes a
   subscription. The payer signs in to Jami and approves it with their wallet PIN, so an API
   key (and so an agent) can never start charging someone's wallet on its own.
-  `jami_cancel_subscription` asks you to confirm when the client supports elicitation, and
   `jami_simulate_subscription_renewal` refuses live tokens before any request is made.
 - **`--read-only`** registers only the tools that read data. Use it for reporting agents.
 - **Live mode is announced.** With a `jamidev_live_` token, the server tells the agent
@@ -155,7 +158,9 @@ The HTTP server is stateless, so any number of clients can share one process. Wi
 `JAMI_TOKEN`, each request authenticates with its own `Authorization: Bearer jamidev_…`
 header, which makes one deployment safe to share across teams. On loopback it rejects
 foreign `Host` headers (DNS-rebinding protection). In HTTP mode, `jami_create_test_webhook`
-never sends requests; it only returns the signed payload and a `curl` command.
+never sends requests; it only returns the signed payload and a `curl` command. A stateless
+server can't show confirmation prompts, so payouts and cancels use the `confirm: true` step
+(see Safety).
 
 ## Embedding
 
