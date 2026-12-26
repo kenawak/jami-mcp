@@ -15,7 +15,7 @@ export { DEFAULT_DOCS_URL, type JamiMcpConfig } from './config.js';
 export { DocsIndex } from './docs.js';
 
 /** Kept in sync with package.json and server.json (asserted in tests). */
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 
 function instructions(config: JamiMcpConfig, env: 'test' | 'live' | null): string {
 	const mode =
@@ -28,6 +28,7 @@ function instructions(config: JamiMcpConfig, env: 'test' | 'live' | null): strin
 		"JamiDev is the SDK for Jami's creator payouts: ETB checkouts via Telebirr, M-Pesa and CBE Birr, Jami wallet subscriptions, signed webhooks, and withdrawals like any Jami creator. Payments are processed by ArifPay.",
 		"Subscriptions: a recurring product is the plan; jami_create_subscription_link only proposes it. The payer approves on Jami with their wallet PIN, so an API key can never start charging a wallet on its own.",
 		mode,
+		'API tokens carry scopes. A default token can create checkouts and subscription links and read products, orders, subscriptions and the balance. Creating or changing products needs products:write, canceling or resuming subscriptions needs subscriptions:write, and withdrawals need withdrawals:write. A 403 names the missing scope; the user fixes it by creating a new token with that option, not by retrying.',
 		'All amounts are integer santim (ETB minor units): 10000 = 100.00 ETB. Parameters that take money end in _minor.',
 		'When writing integration code, check jami_search_docs / jami_read_doc first — they serve the live docs. The jami://reference resource has fees, limits and failure codes.',
 		config.readOnly ? 'Read-only mode: tools that create checkouts, subscription links or cancels, or move money are not available.' : '',

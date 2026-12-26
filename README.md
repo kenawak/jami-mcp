@@ -17,7 +17,9 @@ npx -y jami-mcp
 ## Quick start
 
 1. Get a token: **Jami dashboard → JamiDev → Developer → API Tokens**. Start with a
-   sandbox org — its `jamidev_test_…` token moves no real money.
+   sandbox org — its `jamidev_test_…` token moves no real money. Tick **Can manage
+   products and subscriptions** if you want the agent to create or edit products; a
+   plain token can only take payments and read. See [Token scopes](#token-scopes).
 2. Add the server to your client (below), with the token as `JAMI_TOKEN`.
 3. Ask: *"Charge buyer@example.com 1,237 birr for order #1042 on Telebirr, phone 251900000001, and wait for it."*
 
@@ -108,12 +110,26 @@ every parameter that takes money ends in `_minor`: `amount_minor: 15000` = 150.0
 `debug_payment`. **Resource:** `jami://reference` — fees, limits, sandbox numbers, failure
 codes and webhook rules in one page.
 
+## Token scopes
+
+What the agent can do depends on the token you give it. Scopes are chosen when the token
+is created and can't be changed later: make a new token to add one.
+
+| Token option | Scopes | Tools it unlocks |
+| --- | --- | --- |
+| (default) | `checkout:write`, `orders:read` | checkouts, subscription links, and every read of products, orders, subscriptions and the balance |
+| Can manage products and subscriptions | `products:write`, `subscriptions:write` | `jami_create_product`, `jami_update_product`, `jami_cancel_subscription`, `jami_resume_subscription`, `jami_simulate_subscription_renewal` |
+| Can send payouts | `withdrawals:read`, `withdrawals:write` | `jami_create_withdrawal`, `jami_get_withdrawal`, `jami_list_withdrawals` |
+
+A tool the token may not use returns a 403 that names the missing scope. Give an agent
+the smallest token that does the job.
+
 ## Safety
 
 The defaults are set so an agent can't move money by accident.
 
 - **Withdrawals are off** until you start the server with `--enable-withdrawals` (or
-  `JAMI_ENABLE_WITHDRAWALS=true`). When they're on, each payout waits for your OK and
+  `JAMI_ENABLE_WITHDRAWALS=true`), and the token must have **Can send payouts**. When they're on, each payout waits for your OK and
   needs an `idempotency_key`, so a retry can never pay twice. Sandbox tokens are refused
   before any request is made.
 - **Payouts and cancels wait for your OK.** Clients that support elicitation ask you

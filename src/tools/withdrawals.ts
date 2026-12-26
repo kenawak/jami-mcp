@@ -196,7 +196,7 @@ Returns the breakdown plus whether the amount auto-pays (≤ 10,000 ETB) or goes
 				title: 'Create withdrawal',
 				description: `Pay out the organization's earnings to a Telebirr, M-Pesa or CBE Birr account. This moves REAL money — confirm the amount and destination with the user first.
 
-Requires a production org (jamidev_live_ token) with Developer Mode on and approved KYC. Minimum 100.00 ETB. ≤ 10,000 ETB pays out automatically; more is held for manual review. Per-org cap: 100,000 ETB per rolling 24h.
+Requires a token with the withdrawals:write scope ("Can send payouts"), on a production org (jamidev_live_ token) with Developer Mode on and approved KYC. Minimum 100.00 ETB. ≤ 10,000 ETB pays out automatically; more is held for manual review. Per-org cap: 100,000 ETB per rolling 24h.
 
 Args:
   - amount_minor: gross santim; the fee is cut from it (use jami_quote_withdrawal to preview).
