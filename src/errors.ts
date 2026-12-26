@@ -69,7 +69,12 @@ export function describeError(err: unknown): string {
 					err
 				);
 			case 403:
-				return withRequestId(`Forbidden (403): ${err.message}.`, err);
+				return withRequestId(
+					/\bscope\b/i.test(err.message)
+						? `Forbidden (403): ${err.message} Scopes are fixed when a token is created, so this token can't be upgraded: ask the user to create a new one in Jami dashboard → JamiDev → Developer → API Tokens ("Can manage products and subscriptions" for products:write and subscriptions:write, "Can send payouts" for withdrawals:read and withdrawals:write) and restart this server with it. Do not retry with the same token.`
+						: `Forbidden (403): ${err.message}.`,
+					err
+				);
 			case 409: {
 				const next =
 					err.code === 'product_unavailable'

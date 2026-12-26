@@ -331,7 +331,7 @@ Returns: { subscription: { subscription_id, status, amount_minor, cadence, curre
 			'jami_cancel_subscription',
 			{
 				title: 'Cancel subscription',
-				description: `Cancel a wallet subscription so the payer is not charged again. Confirm with the user first — a cancel the payer didn't ask for loses a customer, and there are no refunds.
+				description: `Cancel a wallet subscription so the payer is not charged again. Confirm with the user first — a cancel the payer didn't ask for loses a customer, and there are no refunds. Needs a token with the subscriptions:write scope.
 
 Args:
   - subscription_id: the sub_… id.
@@ -374,7 +374,7 @@ Returns the updated subscription: { subscription_id, status, cancel_at_period_en
 			'jami_resume_subscription',
 			{
 				title: 'Resume subscription',
-				description: `Undo a cancel that YOU scheduled (jami_cancel_subscription with at_period_end true), so the subscription keeps renewing at next_charge_at.
+				description: `Undo a cancel that YOU scheduled (jami_cancel_subscription with at_period_end true), so the subscription keeps renewing at next_charge_at. Needs a token with the subscriptions:write scope.
 
 Only works on a cancel the organization scheduled and while the subscription hasn't ended yet. A cancel the customer made can't be undone by the organization (the payer has to subscribe again), and an ended subscription can't be resumed — both return 409 not_allowed.
 
@@ -399,7 +399,7 @@ Returns the updated subscription: { subscription_id, status, cancel_at_period_en
 				title: 'Simulate subscription renewal',
 				description: `Sandbox only: run a subscription's next renewal right now, succeeding or failing, to test subscription.renewed / subscription.payment_failed / subscription.canceled handling without waiting a billing period. No money moves.
 
-Refused with a live (jamidev_live_) token — live renewals only run on schedule.
+Refused with a live (jamidev_live_) token — live renewals only run on schedule. Needs a token with the subscriptions:write scope.
 
 Args:
   - subscription_id: the sub_… id of a sandbox subscription.

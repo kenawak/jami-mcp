@@ -103,6 +103,21 @@ describe('auth', () => {
 		expect(text(await call('jami_list_orders'))).toMatch(/isn't a valid JamiDev token/);
 	});
 
+	it('tells the agent a missing scope needs a new token, not a retry', async () => {
+		const { call, text } = await connect({ token: TEST_TOKEN }, () => ({
+			status: 403,
+			body: {
+				message:
+					"This API key can't change products. Create a key with the products:write scope in Developer > API keys, and keep it on your server, never in a website or app."
+			}
+		}));
+		const out = text(await call('jami_update_product', { product_id: 'p_AbC123', title: 'New title' }));
+		expect(out).toMatch(/Forbidden \(403\)/);
+		expect(out).toMatch(/products:write/);
+		expect(out).toMatch(/Can manage products and subscriptions/);
+		expect(out).toMatch(/Do not retry/);
+	});
+
 	it('surfaces the environment-mismatch hint on 401', async () => {
 		const { call, text } = await connect({ token: TEST_TOKEN }, () => ({
 			status: 401,

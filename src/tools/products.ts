@@ -59,7 +59,7 @@ export function registerProductTools(server: McpServer, ctx: ToolContext): void 
 			'jami_create_product',
 			{
 				title: 'Create product',
-				description: `Create a product the organization sells, and get its public Jami page (url) and p_… token. Published by default, so the page and checkouts work immediately.
+				description: `Create a product the organization sells, and get its public Jami page (url) and p_… token. Published by default, so the page and checkouts work immediately. Needs a token with the products:write scope.
 
 Pricing (can't be changed after creation; the amounts can):
   - fixed: amount_minor is the price, e.g. 250000 = 2,500.00 ETB.
@@ -163,7 +163,7 @@ Returns: { product_id, token, url, title, status, pricing_model, product_type, b
 			'jami_update_product',
 			{
 				title: 'Update product',
-				description: `Change a product's title, description, status or price amount. The pricing model itself is locked.
+				description: `Change a product's title, description, status or price amount. The pricing model itself is locked. Needs a token with the products:write scope.
 
 Args: product_id (p_… token or id), and any of: title, description, status ('published' | 'draft' | 'archived' — archived stops new sales), amount_minor (fixed price), minimum_amount_minor (flexible floor).`,
 				inputSchema: z

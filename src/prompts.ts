@@ -52,6 +52,14 @@ export function referenceMarkdown(docsUrl: string): string {
 - Each paid period credits the org's Jami wallet like a sale; the usual withdrawal fee applies at withdrawal.
 - Sandbox subscriptions never move money; POST /subscriptions/{id}/simulate-renewal (jami_simulate_subscription_renewal) runs the next renewal now.
 
+## API token scopes
+- A token's scopes are chosen when it is created (Developer → API Tokens) and can't be changed afterwards.
+- Default: checkout:write (checkouts, payment links, subscription links, read products) and orders:read (orders, subscriptions, balance).
+- "Can manage products and subscriptions" adds products:write (create, update, archive products) and subscriptions:write (cancel, resume, simulate renewals).
+- "Can send payouts" adds withdrawals:read and withdrawals:write. Without it, creating, listing and reading withdrawals all return 403.
+- A missing scope returns 403 and the message names the scope. Tokens with products:write, subscriptions:write or withdrawals:write belong on a server, never in a website, app or AI builder.
+- Withdrawals for one organization are created one at a time: requests sent together can return 429, retry them.
+
 ## Rate limits
 - POST /checkout with a token: a per-token bucket (burst 200, refilling 20/s). Without a token (hosted checkout page): 40 per 5 minutes per IP.
 
